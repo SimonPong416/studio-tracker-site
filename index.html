@@ -143,6 +143,8 @@ td.late{color:var(--late);font-weight:600}td.ok{color:var(--teal)}
 .src{font-size:12.5px;color:var(--mut)}
 .agt{font-size:13px;font-weight:600;margin:10px 0 4px}
 .wkline{font-size:13px;color:var(--mut);margin:-4px 0 8px}
+.phl{font-size:12.5px;color:var(--mut);margin:6px 0 2px}.phl b{color:var(--ink);font-weight:600}
+.ag td.dby{background:none;font-weight:600;white-space:nowrap;text-align:left;padding-left:10px;min-width:0}
 .ag th.now{color:var(--teal);box-shadow:inset 0 -2px 0 var(--teal)}
 table.ag{font-size:11.5px;border-collapse:separate;border-spacing:2px;margin:0;min-width:520px}
 .ag th{font-size:11px;white-space:nowrap;padding:2px 3px;border:0}
@@ -308,14 +310,23 @@ function assetLine(g){
   }
   return`<p class="wkline">${t}</p>`;
 }
+const sh=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const wkDay=(a,k,off)=>{const d=pd(a.start);d.setDate(d.getDate()+7*k+off);return d};
 function assetGrid(g){
   const a=g.assets;if(!a||!Array.isArray(a.rows))return'';
   const wk=a.weeks||[],ms=a.ms||{};
   const an=assetNow(a);
-  const head='<tr><th>Asset</th>'+wk.map((w,k)=>`<th${an&&an.k===k?' class="now" title="This week"':''}>${esc(w)}</th>`).join('')+'</tr>';
-  const body=a.rows.map(([n,c])=>'<tr><td>'+esc(n)+'</td>'+wk.map((w,k)=>{const x=AC[String(c||'')[k]];return x?`<td class="c-${String(c)[k]}" title="${esc(n)}, week of ${esc(w)}: ${x[0]}">${x[1]}</td>`:'<td></td>'}).join('')+'</tr>').join('');
-  const mrow=Object.keys(ms).length?'<tr class="msr"><td>Milestones</td>'+wk.map((w,k)=>ms[k]?`<td>${esc(ms[k])}</td>`:'<td></td>').join('')+'</tr>':'';
-  return`<p class="agt">Studio asset schedule (week starting)</p><div class="scroll"><table class="ag"><thead>${head}</thead><tbody>${body}${mrow}</tbody></table></div><p class="aglg"><i class="c-C"></i>Concept <i class="c-F"></i>Final art <i class="c-A"></i>Animation <i class="c-P"></i>Final polish <i class="c-R"></i>Ready <i class="c-H"></i>Holiday</p>${a.check?`<p class="src">${esc(a.check)}</p>`:''}`;
+  const hasD=!!a.start;
+  const head='<tr><th>Asset</th>'+wk.map((w,k)=>{const rg=hasD?sh(wkDay(a,k,0))+' \u2013 '+sh(wkDay(a,k,4)):'';return`<th${an&&an.k===k?' class="now"':''}${hasD?` title="${esc(rg)}${an&&an.k===k?' (this week)':''}"`:''}>${esc(w)}</th>`}).join('')+(hasD?'<th title="Last working day of concept, final art or animation for this asset">Done by</th>':'')+'</tr>';
+  const body=a.rows.map(([n,c])=>'<tr><td>'+esc(n)+'</td>'+wk.map((w,k)=>{const x=AC[String(c||'')[k]];return x?`<td class="c-${String(c)[k]}" title="${esc(n)}, week of ${esc(w)}: ${x[0]}">${x[1]}</td>`:'<td></td>'}).join('')+(hasD?(()=>{let last=-1;[...String(c||'')].forEach((ch,k)=>{if('CFA'.includes(ch))last=k});return`<td class="dby">${last<0?'':sh(wkDay(a,last,4))}</td>`})():'')+'</tr>').join('');
+  const mrow=Object.keys(ms).length?'<tr class="msr"><td>Milestones</td>'+wk.map((w,k)=>ms[k]?`<td>${esc(ms[k])}</td>`:'<td></td>').join('')+(hasD?'<td></td>':'')+'</tr>':'';
+  let phl='';
+  if(hasD){
+    const PHN={C:'Concept',F:'Final art',A:'Animation',P:'Final polish'};
+    const parts=Object.keys(PHN).map(c=>{let lo=99,hi=-1;a.rows.forEach(r=>{[...String(r[1]||'')].forEach((ch,k)=>{if(ch===c){lo=Math.min(lo,k);hi=Math.max(hi,k)}})});return hi<0?'':`<b>${PHN[c]}</b> ${sh(wkDay(a,lo,0))} \u2013 ${sh(wkDay(a,hi,4))}`}).filter(Boolean);
+    phl=`<p class="phl">${parts.join(' \u00b7 ')}</p>`;
+  }
+  return`<p class="agt">Studio asset schedule (week starting)</p><div class="scroll"><table class="ag"><thead>${head}</thead><tbody>${body}${mrow}</tbody></table></div>${phl}<p class="aglg"><i class="c-C"></i>Concept <i class="c-F"></i>Final art <i class="c-A"></i>Animation <i class="c-P"></i>Final polish <i class="c-R"></i>Ready (approved, done) <i class="c-H"></i>Holiday</p>${a.check?`<p class="src">${esc(a.check)}</p>`:''}`;
 }
 function cards(list){
   const el=document.getElementById('cards');
